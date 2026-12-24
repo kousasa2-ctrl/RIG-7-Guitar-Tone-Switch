@@ -1,0 +1,172 @@
+
+bool SpscParamQueue::push(std::uint32_t id, double value) {
+    const auto next = (tail_.load(std::memory_order_relaxed) + 1) % kCapacity;
+    if (next == head_.load(std::memory_order_acquire)) return false;
+    buffer_[tail_.load(std::memory_order_relaxed)] = ParamChange{id, value};
+    tail_.store(next, std::memory_order_release);
+    return true;
+}
+
+bool SpscParamQueue::pop(ParamChange& out) {
+    const auto h = head_.load(std::memory_order_relaxed);
+    if (h == tail_.load(std::memory_order_acquire)) return false;
+    out = buffer_[h];
+    head_.store((h + 1) % kCapacity, std::memory_order_release);
+    return true;
+}
+
+std::size_t SpscParamQueue::size() const {
+    return (tail_.load(std::memory_order_acquire) -
+            head_.load(std::memory_order_acquire) + kCapacity) % kCapacity;
+}
+
+Vst3Host::Vst3Host() : impl_(new Impl()) {}
+Vst3Host::~Vst3Host() { unload(); delete impl_; }
+
+bool Vst3Host::loaded() const { return impl_->loaded; }
+
+bool Vst3Host::load(const std::string& path, double sampleRate, std::uint32_t blockSize) {
+    std::filesystem::path p(path);
+    if (p.has_extension() && p.extension() != ".vst3") return false;
+    if (!p.has_extension()) {
+        p /= "Contents" / "x86_64-win" / (p.filename().string() + ".vst3");
+    }
+    if (!std::filesystem::exists(p)) return false;
+
+    std::string error;
+    auto module = VST3::Hosting::Module::createInstance(p.string(), error);
+    if (!module) return false;
+    auto factory = module->getFactory();
+    auto classes = factory.classInfos();
+    const VST3::Hosting::ClassInfo* chosen = nullptr;
+    for (const auto& c : classes) {
+        if (c.category() == kVstAudioEffectClass) { chosen = &c; break; }
+    }
+    if (!chosen) return false;
+
+    impl_->module = std::move(module);
+    impl_->provider = std::make_unique<PlugProvider>(factory, *chosen);
+    if (!impl_->provider->initialize()) { impl_->provider.reset(); impl_->module.reset(); return false; }
+
+    impl_->component = impl_->provider->getComponentPtr();
+    impl_->controller = impl_->provider->getControllerPtr();
+    if (!impl_->component) { impl_->provider.reset(); impl_->module.reset(); return false; }
+    if (!impl_->controller) {
+        impl_->controller = impl_->component->queryInterface<IEditController>(IEditController::iid);
+    }
+    if (impl_->controller) {
+        impl_->handler.controller_ = impl_->controller;
+        impl_->controller->setComponentHandler(&impl_->handler);
+    }
+
+    impl_->processor = impl_->component->queryInterface<IAudioProcessor>(IAudioProcessor::iid);
+    if (!impl_->processor) { impl_->provider.reset(); impl_->module.reset(); return false; }
+
+    // Connect component state to controller (NI: single object often).
+    if (impl_->controller) {
+        MemoryStream stream;
+        if (impl_->component->getState(&stream) == kResultTrue) {
+            stream.seek(0, IBStream::kIBSeekSet, nullptr);
+            impl_->controller->setComponentState(&stream);
+        }
+    }
+
+    impl_->component->activateBus(kAudio, kInput, 0, true);
+    impl_->component->activateBus(kAudio, kInput, 1, true);
+    impl_->component->activateBus(kAudio, kOutput, 0, true);
+    impl_->component->setActive(true);
+
+    ProcessSetup setup{};
+    setup.processMode = kRealtime;
+    setup.symbolicSampleSize = kSample32;
+    setup.maxSamplesPerBlock = blockSize;
+    setup.sampleRate = sampleRate;
+    impl_->processor->setupProcessing(setup);
+    impl_->processor->setProcessing(true);
+    std::fill(std::begin(impl_->silence), std::end(impl_->silence), 0.0f);
+    impl_->loaded = true;
+    return true;
+}
+
+void Vst3Host::unload() {
+    if (!impl_->loaded) return;
+    if (impl_->view) { impl_->view->release(); impl_->view = nullptr; }
+    if (impl_->processor) impl_->processor->setProcessing(false);
+    if (impl_->component) impl_->component->setActive(false);
+    impl_->component = nullptr;
+    impl_->controller = nullptr;
+    impl_->processor = nullptr;
+    impl_->provider.reset();
+    impl_->module.reset();
+    impl_->loaded = false;
+}
+
+std::uint32_t Vst3Host::parameterCount() const {
+    return impl_->controller ? static_cast<std::uint32_t>(impl_->controller->getParameterCount()) : 0;
+}
+
+std::vector<ParamInfoView> Vst3Host::parameters() const {
+    std::vector<ParamInfoView> out;
+    if (!impl_->controller) return out;
+    const auto count = parameterCount();
+    out.reserve(count);
+    for (std::uint32_t i = 0; i < count; ++i) {
+        ParameterInfo info{};
+        if (impl_->controller->getParameterInfo(static_cast<int32>(i), info) != kResultTrue) continue;
+        char buf[129]{};
+        Steinberg::String128ToUTF8(info.title, buf);
+        out.push_back({static_cast<std::uint32_t>(info.id), buf,
+                       info.defaultNormalizedValue, 1.0});
+    }
+    return out;
+}
+
+bool Vst3Host::setParameter(std::uint32_t id, double normalized) {
+    if (!impl_->controller) return false;
+    impl_->handler.queue_.push(id, normalized);
+    return impl_->controller->setParamNormalized(id, normalized) == kResultTrue;
+}
+
+double Vst3Host::getParameter(std::uint32_t id) const {
+    return impl_->controller ? impl_->controller->getParamNormalized(id) : 0.0;
+}
+
+bool Vst3Host::loadPreset(const std::string& path) {
+    if (!impl_->loaded) return false;
+    std::ifstream in(path, std::ios::binary);
+    if (!in) return false;
+    std::vector<char> blob((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    Steinberg::MemoryStream stream(blob.data(), static_cast<TSize>(blob.size()));
+    bool ok = impl_->component->setState(&stream) == kResultTrue;
+    stream.seek(0, IBStream::kIBSeekSet, nullptr);
+    if (impl_->controller) impl_->controller->setComponentState(&stream);
+    return ok;
+}
+
+std::vector<std::string> Vst3Host::scanPresets(const std::string& directory) const {
+    std::vector<std::string> out;
+    std::error_code ec;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(directory, ec)) {
+        if (entry.is_regular_file(ec) && entry.path().extension() == ".ngrr") {
+            out.push_back(entry.path().string());
+        }
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+void Vst3Host::processBlock(const float* monoIn, float* outL, float* outR,
+                            std::int32_t numSamples) {
+    if (!impl_->loaded || !impl_->processor) return;
+    const int32 frames = std::min<std::int32_t>(numSamples, 512);
+    impl_->prepareProcess(const_cast<float*>(monoIn), const_cast<float*>(monoIn),
+                          outL, outR, frames);
+    impl_->processor->process(impl_->processData);
+}
+
+bool Vst3Host::openEditor(void* parentWindow) {
+    if (!impl_->controller) return false;
+    impl_->view = impl_->controller->createView("editor");
+    if (!impl_->view) return false;
+    return impl_->view->attached(parentWindow, kPlatformTypeHWND) == kResultTrue;
+}

@@ -1,0 +1,16 @@
+preset=
+browser=1
+cropX=445
+cropY=158
+rightCrop=360
+visibleW=540
+inputConfig=1
+inputDb=0
+outputDb=0
+gateThr=-70
+gate=0
+limiter=0
+niFull=0
+autoRack=1
+uiScale=1
+showWidgets=1
