@@ -1,1 +1,0 @@
-"""Rig-phone tests package."""

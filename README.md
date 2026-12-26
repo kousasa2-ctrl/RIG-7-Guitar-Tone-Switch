@@ -7,16 +7,25 @@
 RIG-7 — это локальный стек для управления гитарным тоном и дистанционного управления:
 
 - **`/desktop` (rig pk)** — Windows-хост на C++20 (DX11 + Dear ImGui), работающий как хост для VST3-плагина **Guitar Rig 7**. Включает rack/пресеты, тюнер (YIN/CMNDF), аудио-движок (WASAPI/miniaudio), RG01-мост (Wi‑Fi/BT) для управления с телефона.
-- **`/mobile` (Rig-phone)** — мобильный клиент (Android/Compose + Python/PWA прототип) для управления пресетами/параметрами/тюнером/метрономом и аудио-мостом по локальной сети (и BT RFCOMM для команд).
+- **`/mobile` (Rig-phone)** — мобильный клиент (Android, Kotlin + Jetpack Compose + Gradle) для управления пресетами/параметрами/тюнером/метрономом и аудио-мостом по локальной сети (и BT RFCOMM для команд).
 
 > ⚠️ Проект **не содержит** проприетарные файлы Native Instruments. Для работы desktop-хоста нужен **легально установленный** `Guitar Rig 7.vst3` (Native Instruments).
+
+## Скриншоты
+
+### ПК-хост (rig pk, ImGui)
+
+| Главный экран | Аудио/пресеты |
+|---|---|
+| ![PC host](docs/screenshots/pc-host-menu.png) | ![PC host amps](docs/screenshots/pc-host-amps.png) |
 
 ## Структура репозитория
 
 ```text
 /desktop   - C++20 Windows host (rig pk): src/, tests/, assets/, CMakeLists.txt
-/mobile    - Mobile client (Rig-phone): Android app + Python/PWA sources, build scripts
+/mobile    - Mobile client (Rig-phone): Android app (Kotlin/Compose + Gradle), build scripts
 /docs      - Documentation / architecture notes
+/docs/screenshots  - Скриншоты интерфейса
 ```
 
 ## Быстрый запуск (готовый релиз)
@@ -84,7 +93,7 @@ APK: `mobile/app/build/outputs/apk/debug/app-debug.apk`
 RIG-7 is a local guitar-tone control stack:
 
 - **`/desktop` (rig pk)** — C++20 Windows host (DX11 + Dear ImGui) that hosts the **Guitar Rig 7** VST3 plugin. Includes rack/presets, tuner (YIN/CMNDF), WASAPI/miniaudio audio engine, and an RG01 bridge (Wi‑Fi/BT) for phone control.
-- **`/mobile` (Rig-phone)** — mobile client (Android/Compose + Python/PWA prototype) for presets/params/tuner/metronome control and audio bridge over LAN (and BT RFCOMM for commands).
+- **`/mobile` (Rig-phone)** — mobile client (Android, Kotlin + Jetpack Compose + Gradle) for presets/params/tuner/metronome control and audio bridge over LAN (and BT RFCOMM for commands).
 
 > ⚠️ This project **does not include** Native Instruments proprietary files. You must have a **legally installed** `Guitar Rig 7.vst3`.
 

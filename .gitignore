@@ -55,6 +55,10 @@ config.local.*
 # Project local artifacts
 .opencode/
 legacy_python/
+_github_stage/
+
+# VST3 SDK is NOT committed: loaded via CMake FetchContent when missing.
+desktop/third_party/vst3sdk/
 third_party/vst3sdk/build/
 
 # VST3 cached states
