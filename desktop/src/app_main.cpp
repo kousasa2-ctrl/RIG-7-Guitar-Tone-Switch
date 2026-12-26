@@ -45,8 +45,6 @@ int rig_pk_main(int argc, char** argv) {
                     return e.path().string();
             }
         }
-        const std::string legacy = R"(E:\rig\legacy_python\plugins\Guitar Rig 7.vst3)";
-        if (std::filesystem::exists(legacy)) return legacy;
         return {};
     };
     bool smokeUi = false;

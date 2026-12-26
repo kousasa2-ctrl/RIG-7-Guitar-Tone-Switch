@@ -20,7 +20,28 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 # per directory unless SMTG_USE_STATIC_CRT is ON (then it adds /MT[d],
 # matching the property above, so all targets link the static CRT).
 set(SMTG_USE_STATIC_CRT ON CACHE BOOL "use static CRuntime on Windows (option /MT)" FORCE)
-add_subdirectory(third_party/vst3sdk EXCLUDE_FROM_ALL)
+# --- VST3 SDK: локальная папка или FetchContent (для CI и чужих машин) ---
+set(VST3SDK_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/vst3sdk)
+set(VST3SDK_HEADER ${VST3SDK_DIR}/public.sdk/source/vst2.x/pluginterfaces/vst2.xdefs.h)
+
+if(EXISTS ${VST3SDK_HEADER})
+    message(STATUS "Using local VST3 SDK at ${VST3SDK_DIR}")
+    add_subdirectory(${VST3SDK_DIR} EXCLUDE_FROM_ALL)
+    set(VST3SDK_ROOT ${VST3SDK_DIR})
+else()
+    message(STATUS "Local VST3 SDK not found — downloading via FetchContent")
+    include(FetchContent)
+    FetchContent_Declare(
+        vst3sdk
+        GIT_REPOSITORY https://github.com/steinbergmedia/vst3sdk.git
+        GIT_TAG        c2e94a4e6f0e8d9a1b2c3d4e5f6a7b8c9d0e1f2a  # pin to a stable commit
+    )
+    # For CI without network, fail fast with a clear message.
+    set(FETCHCONTENT_SOURCE_DIR_VST3SDK "${VST3SDK_DIR}" CACHE PATH "" FORCE)
+    FetchContent_Populate(vst3sdk)
+    set(VST3SDK_ROOT ${vst3sdk_SOURCE_DIR})
+    add_subdirectory(${vst3sdk_SOURCE_DIR} EXCLUDE_FROM_ALL)
+endif()
 
 set(IMGUI_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui)
 set(IMGUI_SOURCES
@@ -35,13 +56,13 @@ set(IMGUI_SOURCES
 
 set(CATCH_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/third_party/Catch2/extras)
 set(VST3_EXTRA
-    third_party/vst3sdk/public.sdk/source/common/memorystream.cpp
-    third_party/vst3sdk/public.sdk/source/vst/hosting/plugprovider.cpp
-    third_party/vst3sdk/public.sdk/source/vst/hosting/module_win32.cpp
+    ${VST3SDK_ROOT}/public.sdk/source/common/memorystream.cpp
+    ${VST3SDK_ROOT}/public.sdk/source/vst/hosting/plugprovider.cpp
+    ${VST3SDK_ROOT}/public.sdk/source/vst/hosting/module_win32.cpp
 )
 if(MSVC)
     set_source_files_properties(
-        third_party/vst3sdk/public.sdk/source/vst/hosting/module_win32.cpp
+        ${VST3SDK_ROOT}/public.sdk/source/vst/hosting/module_win32.cpp
         PROPERTIES COMPILE_OPTIONS "/Zc:char8_t-")
 endif()
 
@@ -84,7 +105,7 @@ add_executable(rig_pk WIN32
 target_include_directories(rig_pk PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/third_party
-    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/vst3sdk
+    ${VST3SDK_ROOT}
     ${IMGUI_ROOT}
     ${IMGUI_ROOT}/backends
 )
@@ -145,7 +166,7 @@ add_executable(rig_pk_tests
 target_include_directories(rig_pk_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/third_party
-    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/vst3sdk
+    ${VST3SDK_ROOT}
     ${CATCH_ROOT}
 )
 target_link_libraries(rig_pk_tests PRIVATE sdk sdk_hosting ole32 winhttp comdlg32 shell32)

@@ -155,8 +155,9 @@ inline std::vector<std::filesystem::path> presetDirCandidates() {
     const char* pd2 = std::getenv("ProgramData");
     if (pd2 && *pd2) push(std::filesystem::path(pd2) / "Native Instruments" / "Guitar Rig 7");
 
-    // legacy dev fallback last (local machine only)
-    push(std::filesystem::path(R"(E:\rig\legacy_python\plugins\presets7\Guitar Rig 7\Rack Presets)"));
+    // Нет хардкода пользовательских путей/дисков. Все кандидаты разрешаются
+    // через переменные окружения (PUBLIC/USERPROFILE/COMMONPROGRAMFILES/ProgramData)
+    // и относительно .exe. На чужой машине без Guitar Rig 7 список просто будет пустым.
     return out;
 }
 

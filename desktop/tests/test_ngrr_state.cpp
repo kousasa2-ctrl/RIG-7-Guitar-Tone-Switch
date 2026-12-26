@@ -59,7 +59,14 @@ double bandEnergy(const Signal& s, std::size_t from, std::size_t to) {
 }  // namespace
 
 TEST_CASE("NgrrLoader extracts valid NI state stream") {
-    const std::string p = R"(E:\rig\legacy_python\plugins\presets7\Guitar Rig 7\Rack Presets\12 Bit Blues.ngrr)";
+    const char* envDir = std::getenv("RIG_TEST_DATA_DIR");
+    if (!envDir || !*envDir) {
+        SKIP("RIG_TEST_DATA_DIR not set — skipping ngrr extraction test");
+    }
+    const std::string p = std::string(envDir) + "/plugins/presets7/Guitar Rig 7/Rack Presets/12 Bit Blues.ngrr";
+    if (!std::filesystem::exists(p)) {
+        SKIP("Test preset not found — skipping");
+    }
     std::vector<char> blob;
     REQUIRE(NgrrLoader::extractState(p, blob));
     REQUIRE(blob.size() > 1000);
@@ -67,7 +74,14 @@ TEST_CASE("NgrrLoader extracts valid NI state stream") {
 }
 
 TEST_CASE("NgrrLoader extracts audible parameters from preset XML") {
-    const std::string p = R"(E:\rig\legacy_python\plugins\presets7\Guitar Rig 7\Rack Presets\12 Bit Blues.ngrr)";
+    const char* envDir = std::getenv("RIG_TEST_DATA_DIR");
+    if (!envDir || !*envDir) {
+        SKIP("RIG_TEST_DATA_DIR not set — skipping parameter extraction test");
+    }
+    const std::string p = std::string(envDir) + "/plugins/presets7/Guitar Rig 7/Rack Presets/12 Bit Blues.ngrr";
+    if (!std::filesystem::exists(p)) {
+        SKIP("Test preset not found — skipping");
+    }
     const auto params = NgrrLoader::extractParameters(p);
     const auto find = [&](const std::string& id) {
         for (const auto& param : params) if (param.id == id) return param.value;
@@ -79,12 +93,19 @@ TEST_CASE("NgrrLoader extracts audible parameters from preset XML") {
 }
 
 TEST_CASE("Different ngrr presets change rendered audio (strict)") {
-    Vst3Host host;
-    if (!host.load(R"(E:\rig\legacy_python\plugins\Guitar Rig 7.vst3)", 44100.0, 256)) {
-        if (!host.load(R"(C:\Program Files\Common Files\VST3\Native Instruments\Guitar Rig 7.vst3)",
-                       44100.0, 256)) return;
+    const char* envDir = std::getenv("RIG_TEST_DATA_DIR");
+    if (!envDir || !*envDir) {
+        SKIP("RIG_TEST_DATA_DIR not set — skipping preset audio comparison test");
     }
-    const std::string dir = R"(E:\rig\legacy_python\plugins\presets7\Guitar Rig 7\Rack Presets)";
+    Vst3Host host;
+    std::string pluginPath = std::string(envDir) + "/plugins/Guitar Rig 7.vst3";
+    if (!host.load(pluginPath, 44100.0, 256)) {
+        pluginPath = R"(C:\Program Files\Common Files\VST3\Native Instruments\Guitar Rig 7.vst3)";
+        if (!host.load(pluginPath, 44100.0, 256)) {
+            SKIP("Guitar Rig 7 VST3 not found — skipping preset audio comparison test");
+        }
+    }
+    const std::string dir = std::string(envDir) + "/plugins/presets7/Guitar Rig 7/Rack Presets";
     std::string a, b;
     for (const auto& p : NgrrLoader::scan(dir)) {
         const auto n = std::filesystem::path(p).stem().string();

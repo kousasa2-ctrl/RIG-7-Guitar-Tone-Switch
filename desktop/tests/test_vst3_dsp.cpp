@@ -9,8 +9,16 @@
 
 TEST_CASE("Vst3Host processBlock produces non-zero RMS") {
     Vst3Host host;
-    const std::string path = R"(E:\rig\legacy_python\plugins\Guitar Rig 7.vst3)";
-    if (!host.load(path, 48000.0, 256)) return;
+    const char* envDir = std::getenv("RIG_TEST_DATA_DIR");
+    std::string path;
+    if (envDir && *envDir) {
+        path = std::string(envDir) + "/plugins/Guitar Rig 7.vst3";
+    } else {
+        path = R"(C:\Program Files\Common Files\VST3\Guitar Rig 7.vst3)";
+    }
+    if (!host.load(path, 48000.0, 256)) {
+        SKIP("Guitar Rig 7 VST3 not found — skipping DSP test (no Guitar Rig 7 on this machine)");
+    }
     std::vector<float> in(512), l(512), r(512);
     for (std::size_t i = 0; i < in.size(); ++i)
         in[i] = 0.25f * std::sin(2.0 * 3.141592653589793 * 440.0 * i / 48000.0);

@@ -223,12 +223,17 @@ TEST_CASE("RigCommandBus async queue executes on pump") {
 }
 
 TEST_CASE("GR7NativeApi assembles -in- state from .ngrr LMX payload") {
-    const std::string templatePath =
-        R"(E:\rig\rig pk\assets\preset_states\5th_Doom_7bbe98753d8d0718.vst3state)";
-    const std::string ngrrPath =
-        R"(E:\rig\legacy_python\plugins\presets7\Guitar Rig 7\Rack Presets\60s Crunch.ngrr)";
+    const char* envDir = std::getenv("RIG_TEST_DATA_DIR");
+    if (!envDir || !*envDir) {
+        SKIP("RIG_TEST_DATA_DIR not set — skipping state assembly test");
+    }
+    const std::string base(envDir);
+    const std::string templatePath = base + "/assets/preset_states/5th_Doom_7bbe98753d8d0718.vst3state";
+    const std::string ngrrPath = base + "/plugins/presets7/Guitar Rig 7/Rack Presets/60s Crunch.ngrr";
     std::ifstream tIn(templatePath, std::ios::binary);
-    if (!tIn || !std::ifstream(ngrrPath, std::ios::binary)) return;
+    if (!tIn || !std::ifstream(ngrrPath, std::ios::binary)) {
+        SKIP("Test assets not found under RIG_TEST_DATA_DIR — skipping");
+    }
     const std::string templ((std::istreambuf_iterator<char>(tIn)),
                             std::istreambuf_iterator<char>());
 

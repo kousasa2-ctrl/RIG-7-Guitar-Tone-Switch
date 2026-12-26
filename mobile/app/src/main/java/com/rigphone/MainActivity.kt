@@ -95,7 +95,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun logLanDiscovery() {
-        RigLog.i("LAN discovery: starting NSD/mDNS probe (best-effort) + target default 192.168.1.127:8071")
+        RigLog.i("LAN discovery: starting NSD/mDNS probe + UDP broadcast (best-effort, no hardcoded target IP)")
         try {
             val nsd = getSystemService(android.content.Context.NSD_SERVICE) as? android.net.nsd.NsdManager
             if (nsd == null) { RigLog.w("LAN discovery: NsdManager unavailable"); return }
@@ -117,9 +117,10 @@ class MainActivity : ComponentActivity() {
                 val sock = java.net.DatagramSocket()
                 sock.soTimeout = 1000
                 val msg = "RIGPHONE_DISCOVER_V1".toByteArray()
-                val pkt = java.net.DatagramPacket(msg, msg.size, java.net.InetAddress.getByName("192.168.1.255"), 8073)
+                // Broadcast to 255.255.255.255 — нет зашитого домашнего IP.
+                val pkt = java.net.DatagramPacket(msg, msg.size, java.net.InetAddress.getByName("255.255.255.255"), 8073)
                 sock.send(pkt)
-                RigLog.i("UDP discovery probe sent to 192.168.1.255:8073 bytes= (best-effort)")
+                RigLog.i("UDP discovery probe sent to 255.255.255.255:8073 bytes= (best-effort)")
                 sock.close()
             } catch (t: Throwable) { RigLog.w("UDP discovery probe failed: ", t) }
         }, "rig-udp-discovery").start()
@@ -730,7 +731,7 @@ fun RigApp() {
     var everConnected by remember { mutableStateOf(false) }
     var transport by remember { mutableStateOf("Wi-Fi LAN") }
     var btName by remember { mutableStateOf("DESKTOP-B5FELII") }
-    var host by remember { mutableStateOf("192.168.1.127") }
+    var host by remember { mutableStateOf("") }
     var portText by remember { mutableStateOf("8071") }
     var mode by remember { mutableStateOf(ScreenMode.RACK) }
     var connectOpen by remember { mutableStateOf(false) }

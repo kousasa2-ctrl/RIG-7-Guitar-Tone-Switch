@@ -1,119 +1,75 @@
-# RIG-7 Guitar Tone Switch
+# RIG PK — VST3 Host & Android Remote Controller for Guitar Rig 7
 
-**RU | [EN below](#english)**
+C++20 desktop host (ImGui + Win32/DirectX11) для Guitar Rig 7 VST3 с удалённым управлением с Android (Jetpack Compose). Предназначен для гитаристов: переключение пресетов, управление параметрами, аудиомост ПК↔телефон, встроенный тюнер и метроном.
 
-## Описание
+## Скриншоты
 
-RIG-7 — это локальный стек для управления гитарным тоном и дистанционного управления:
+### ПК-хост (ImGui)
 
-- **`/desktop` (rig pk)** — Windows-хост на C++20 (DX11 + Dear ImGui), работающий как хост для VST3-плагина **Guitar Rig 7**. Включает rack/пресеты, тюнер (YIN/CMNDF), аудио-движок (WASAPI/miniaudio), RG01-мост (Wi‑Fi/BT) для управления с телефона.
-- **`/mobile` (Rig-phone)** — мобильный клиент (Android/Compose + Python/PWA прототип) для управления пресетами/параметрами/тюнером/метрономом и аудио-мостом по локальной сети (и BT RFCOMM для команд).
+| Главное меню | Настройки | Панель управления |
+|---|---|---|
+| ![PC host rack](docs/screenshots/pc-host-rack.png) | ![PC host settings](docs/screenshots/pc-host-settings.png) | ![PC host panel](docs/screenshots/pc-host-panel.png) |
 
-> ⚠️ Проект **не содержит** проприетарные файлы Native Instruments. Для работы desktop-хоста нужен **легально установленный** `Guitar Rig 7.vst3` (Native Instruments).
+## Возможности
 
-## Структура репозитория
+- **VST3 Host** — загрузка и обработка Guitar Rig 7 (и любого другого VST3-плагина) через WASAPI
+- **Переключение пресетов** — загрузка `.ngrr` пресетов NI Guitar Rig, сохранение состояния сессии (`.vst3state`)
+- **Управление параметрами** — чтение и запись параметров плагина в реальном времени
+- **Аудиомост** — передача PCM с телефона на ПК и обратно через WebSocket
+- **Android-приложение** — Jetpack Compose UI, подключение по Wi-Fi LAN или Bluetooth (RFCOMM SPP)
+- **Тюнер и метроном** — встроенные в desktop-приложение и дублируемые на телефоне
+- **Виртуальная гитара** — симуляция грифа с нтами иmediation
 
-```text
-/desktop   - C++20 Windows host (rig pk): src/, tests/, assets/, CMakeLists.txt
-/mobile    - Mobile client (Rig-phone): Android app + Python/PWA sources, build scripts
-/docs      - Documentation / architecture notes
-```
+## Стек технологий
 
-## Быстрый запуск (готовый релиз)
+- C++20, MSVC (static CRT /MT для портативности)
+- ImGui (докинг, таблицы, виджеты)
+- VST3 SDK (Steinberg) — хостинг плагинов
+- Catch2 — юнит-тесты
+- miniaudio, nlohmann_json, TSF
+- Android: Kotlin, Jetpack Compose, OkHttp WebSockets, NSD/mDNS, AudioRecord/AudioTrack
 
-1. Скачайте `rig_pk_win64.zip` из [Releases](../../releases) и распакуйте.
-2. Убедитесь, что на ПК легально установлен **Guitar Rig 7** (VST3).
-3. Запустите `rig_pk.exe`.
-4. Установите `rig-phone.apk` на Android-устройство и подключитесь к ПК по локальной сети (тот же Wi‑Fi).
+## Сборка
 
-## Сборка desktop (Windows, C++20)
+### Desktop (Windows)
 
-Требования:
-- Windows 10/11 x64
-- Visual Studio 2022 (MSVC) + CMake 3.20+
-- Легально установленный Guitar Rig 7 VST3
-
-Сборка:
-
-```powershell
-cd desktop
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+```bash
+git clone https://github.com/kousasa2-ctrl/RIG-7-Guitar-Tone-Switch.git
+cd RIG-7-Guitar-Tone-Switch/desktop
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
 ```
 
-Запуск тестов:
+VST3 SDK подгружается автоматически через CMake `FetchContent`, если папка `desktop/third_party/vst3sdk` пуста или отсутствует.
 
-```powershell
-.\build\Release\rig_pk_tests.exe
-.\build\Release\rig_pk.exe --smoke-ui
+Тесты (требуют `RIG_TEST_DATA_DIR` с Guitar Rig 7):
+
+```bash
+set RIG_TEST_DATA_DIR=C:\path\to\guitar-rig-7-content
+cmake --build build --config Release --target rig_pk_tests
+build\Release\rig_pk_tests.exe
 ```
 
-> Примечание: `desktop/third_party/vst3sdk` должен присутствовать (исходники VST3 SDK). Если SDK не включён в ваш checkout, разместите VST3 SDK в `desktop/third_party/vst3sdk`.
+Без `RIG_TEST_DATA_DIR` тесты, требующие Guitar Rig 7, пропускаются через `SKIP()` и `rig_pk_tests.exe` проходит на любой машине.
 
-## Сборка mobile (Android)
+### Mobile (Android)
 
-Требования:
-- JDK 17
-- Android SDK / Gradle 8.14+
-
-```powershell
+```bash
 cd mobile
-# при наличии wrapper: .\gradlew :app:assembleDebug
-# либо системный gradle:
-gradle :app:assembleDebug
+./gradlew assembleRelease
+# → mobile/app/build/outputs/apk/release/app-release.apk
 ```
 
-APK: `mobile/app/build/outputs/apk/debug/app-debug.apk`
+Требуется JDK 17 + Android SDK.
 
-## Архитектура (кратко)
+## CI/CD
 
-- **Audio/RT:** WASAPI/miniaudio callback, без аллокаций/мьютексов/IO в аудио-потоке; lock-free SPSC ring buffers.
-- **VST3 host:** загрузка Guitar Rig 7, пресеты `.ngrr`, кэш состояний VST3.
-- **Tuner:** `rig::tuner::TunerCore` (RT-safe push ring + background processing, YIN/CMNDF/median/hysteresis), RG01 `tuner_state`.
-- **RG01 bridge:** WebSocket/TCP control + audio bridge, BT RFCOMM (команды), телеметрия состояния.
+При пуше тега `v*` GitHub Actions (`desktop/.github/workflows/release.yml` — см. корень репозитория) автоматически:
+1. Собирает `rig_pk.exe` и `rig_pk_tests.exe` на `windows-latest`
+2. Прогоняет тесты
+3. Собирает APK на `ubuntu-latest` (JDK 17 + Android SDK)
+4. Создаёт GitHub Release и прикрепляет артефакты
 
-## Безопасность / Legal
+## Поддержка
 
-- Не коммитьте и не публикуйте проприетарные бинарники NI (`Guitar Rig 7.vst3`), дампы, логи, личные пресеты/кэши.
-- Используйте проект только с легально установленными продуктами Native Instruments.
-
----
-
-## English
-
-RIG-7 is a local guitar-tone control stack:
-
-- **`/desktop` (rig pk)** — C++20 Windows host (DX11 + Dear ImGui) that hosts the **Guitar Rig 7** VST3 plugin. Includes rack/presets, tuner (YIN/CMNDF), WASAPI/miniaudio audio engine, and an RG01 bridge (Wi‑Fi/BT) for phone control.
-- **`/mobile` (Rig-phone)** — mobile client (Android/Compose + Python/PWA prototype) for presets/params/tuner/metronome control and audio bridge over LAN (and BT RFCOMM for commands).
-
-> ⚠️ This project **does not include** Native Instruments proprietary files. You must have a **legally installed** `Guitar Rig 7.vst3`.
-
-### Quick start (release)
-
-1. Download `rig_pk_win64.zip` from [Releases](../../releases) and extract it.
-2. Make sure Guitar Rig 7 (VST3) is legally installed on your PC.
-3. Run `rig_pk.exe`.
-4. Install `rig-phone.apk` on Android and connect to the PC over the same Wi‑Fi network.
-
-### Build desktop
-
-Requirements: Windows 10/11 x64, Visual Studio 2022 (MSVC), CMake 3.20+, legally installed Guitar Rig 7 VST3.
-
-```powershell
-cd desktop
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64
-cmake --build build --config Release
-```
-
-### Build mobile
-
-Requirements: JDK 17, Android SDK, Gradle 8.14+.
-
-```powershell
-cd mobile
-gradle :app:assembleDebug
-```
-
-### License
-
-See `LICENSE`.
+Если у вас нет установленного Guitar Rig 7 — приложение работает в режиме TestTone (440 Гц sine) без плагина. Для полного функционала установите Guitar Rig 7 и укажите путь к контенту через `RIG_TEST_DATA_DIR`.

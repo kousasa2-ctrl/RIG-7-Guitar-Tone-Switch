@@ -1,0 +1,25 @@
+# Vendored third-party code — exclude from GitHub language statistics.
+third_party/** linguist-vendored
+
+# Assets (CSV presets, PNG screenshots, state files) — vendored data, not source.
+assets/** linguist-vendored
+
+# Build outputs — never count as source code.
+build/** linguist-vendored
+build2/** linguist-vendored
+*.exe linguist-vendored
+*.dll linguist-vendored
+*.lib linguist-vendored
+*.pdb linguist-vendored
+
+# Logs and diagnostics — not source.
+*.log linguist-vendored
+*.diag.log linguist-vendored
+
+# VST3 state files — binary preset data, not source.
+*.vst3state linguist-vendored
+*.ngrr linguist-vendored
+
+# Images — not source code.
+*.png linguist-vendored
+*.ico linguist-vendored

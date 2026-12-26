@@ -5,9 +5,29 @@
 
 #include <filesystem>
 #include <fstream>
+#include <cstdlib>
+
+namespace {
+std::string testDataDir() {
+    const char* env = std::getenv("RIG_TEST_DATA_DIR");
+    return env ? std::string(env) : std::string();
+}
+bool skipIfNoTestData() {
+    return testDataDir().empty();
+}
+std::string assetsDb() {
+    auto d = testDataDir();
+    return d.empty() ? std::string() : (d + "/assets/presets_db");
+}
+std::string presetsDir() {
+    auto d = testDataDir();
+    return d.empty() ? std::string() : (d + "/plugins/presets7/Guitar Rig 7/Rack Presets");
+}
+}  // namespace
 
 TEST_CASE("CSV parser handles semicolons and quotes") {
-    auto rows = PresetCsv::parse(R"(E:\rig\rig pk\assets\presets_db\genres.csv)");
+    if (skipIfNoTestData()) SKIP("RIG_TEST_DATA_DIR not set — skipping CSV parser test");
+    auto rows = PresetCsv::parse(assetsDb() + "/genres.csv");
     REQUIRE(rows.size() > 2);
     REQUIRE(rows.front().front() == "Alternative");
     bool metal = false;
@@ -16,10 +36,11 @@ TEST_CASE("CSV parser handles semicolons and quotes") {
 }
 
 TEST_CASE("PresetCatalog filters by multiple tags and matches ngrr files") {
-    const std::string presetsDir = R"(E:\rig\legacy_python\plugins\presets7\Guitar Rig 7\Rack Presets)";
-    if (!std::filesystem::exists(presetsDir)) return;
+    if (skipIfNoTestData()) SKIP("RIG_TEST_DATA_DIR not set — skipping PresetCatalog filter test");
+    const std::string presetsDirPath = presetsDir();
+    if (!std::filesystem::exists(presetsDirPath)) SKIP("Preset dir not found — skipping");
     PresetCatalog catalog;
-    REQUIRE(catalog.load(R"(E:\rig\rig pk\assets\presets_db)", NgrrLoader::scan(presetsDir)));
+    REQUIRE(catalog.load(assetsDb(), NgrrLoader::scan(presetsDirPath)));
     REQUIRE(catalog.entries().size() > 1000);
 
     PresetFilters f;
@@ -42,10 +63,11 @@ TEST_CASE("PresetCatalog filters by multiple tags and matches ngrr files") {
 }
 
 TEST_CASE("PresetCatalog matches real CSV names to ngrr stems (including subfolders) for key categories") {
-    const std::string presetsDir = R"(E:\rig\legacy_python\plugins\presets7\Guitar Rig 7\Rack Presets)";
-    if (!std::filesystem::exists(presetsDir)) return;
+    if (skipIfNoTestData()) SKIP("RIG_TEST_DATA_DIR not set — skipping category matching test");
+    const std::string presetsDirPath = presetsDir();
+    if (!std::filesystem::exists(presetsDirPath)) SKIP("Preset dir not found — skipping");
     PresetCatalog catalog;
-    REQUIRE(catalog.load(R"(E:\rig\rig pk\assets\presets_db)", NgrrLoader::scan(presetsDir)));
+    REQUIRE(catalog.load(assetsDb(), NgrrLoader::scan(presetsDirPath)));
     REQUIRE(catalog.entries().size() > 1000);
 
     PresetFilters f;
@@ -61,7 +83,6 @@ TEST_CASE("PresetCatalog matches real CSV names to ngrr stems (including subfold
     f = PresetFilters{}; f.genre = "Rock";
     REQUIRE(catalog.filter(f, PresetSort::AlphabeticalAsc).size() > 0);
 
-    // At least some presets got tags in each category (CSV name -> ngrr stem matching works).
     auto tagged = [&](PresetDimension d){ std::size_t n=0; for (const auto& e: catalog.entries()) if(!e.tags(d).empty()) ++n; return n; };
     REQUIRE(tagged(PresetDimension::Instrument) > 0);
     REQUIRE(tagged(PresetDimension::Type) > 0);
@@ -76,18 +97,19 @@ TEST_CASE("Sorting puts empty amp/author tags last") {
     const std::vector<std::string> paths = {
         "C:/presets/Zeta.ngrr", "C:/presets/Alpha.ngrr", "C:/presets/Mid.ngrr"
     };
-    catalog.load(R"(E:\rig\rig pk\assets\presets_db)", paths);
+    if (skipIfNoTestData()) SKIP("RIG_TEST_DATA_DIR not set — skipping sorting test");
+    catalog.load(assetsDb(), paths);
     auto sorted = catalog.filter(PresetFilters{}, PresetSort::ByAmp);
     REQUIRE(sorted.size() == 3);
-    // None of the synthetic presets exist in CSV, so all are empty and stable alphabetical.
     REQUIRE(sorted.front()->name == "Alpha");
 }
 
 TEST_CASE("PresetCatalog exposes non-empty tag lists for all 6 categories and filters by real tags") {
-    const std::string presetsDir = R"(E:\rig\legacy_python\plugins\presets7\Guitar Rig 7\Rack Presets)";
-    if (!std::filesystem::exists(presetsDir)) return;
+    if (skipIfNoTestData()) SKIP("RIG_TEST_DATA_DIR not set — skipping tag list test");
+    const std::string presetsDirPath = presetsDir();
+    if (!std::filesystem::exists(presetsDirPath)) SKIP("Preset dir not found — skipping");
     PresetCatalog catalog;
-    REQUIRE(catalog.load(R"(E:\rig\rig pk\assets\presets_db)", NgrrLoader::scan(presetsDir)));
+    REQUIRE(catalog.load(assetsDb(), NgrrLoader::scan(presetsDirPath)));
 
     const std::vector<std::string> canonInstruments = {"Bass","Drums","Guitar","Keys","Mixbus","Pads","Piano","Sequence/Loop","Special FX","Synth","Vocal"};
     const std::vector<std::string> canonTypes = {"Amps & Cabinets","Character","Delay","Distortion","Dynamics","EQ","Filter","Mix Chain","Modulation","Pitch","Reverb","Specialized"};
@@ -134,14 +156,12 @@ TEST_CASE("PresetCatalog parses CSV with semicolons, quotes, ampersand, trailing
     fs::remove_all(dir, ec);
     fs::create_directories(dir, ec);
 
-    // Genres-like CSV: semicolon, quoted, trailing space in preset name, & in tag, empty tag column
     {
         std::ofstream out(dir / "5_Genres.csv", std::ios::binary);
         out << "\"Funk & Soul\";\"Metal\";\"EmptyTag\"\n";
         out << "\"Atmo Git \";\"Heavy Riff\";\"\"\n";
         out << "\"\";\"Another\";\"\"\n";
     }
-    // Minimal other CSVs to avoid warnings being confusing (optional)
     {
         std::ofstream out(dir / "1_Input_Sources.csv", std::ios::binary);
         out << "\"Guitar\";\"Bass\"\n";
@@ -158,18 +178,15 @@ TEST_CASE("PresetCatalog parses CSV with semicolons, quotes, ampersand, trailing
     REQUIRE(catalog.load(dir.string(), paths));
 
     const auto& genres = catalog.values(PresetDimension::Genre);
-    // EmptyTag had no rows below -> must be excluded
     REQUIRE(std::find(genres.begin(), genres.end(), "EmptyTag") == genres.end());
     REQUIRE(std::find(genres.begin(), genres.end(), "Funk & Soul") != genres.end());
     REQUIRE(std::find(genres.begin(), genres.end(), "Metal") != genres.end());
 
-    // Trailing-space name in CSV ("Atmo Git ") must match "Atmo Git.ngrr"
     PresetFilters f; f.genre = "Funk & Soul";
     auto found = catalog.filter(f, PresetSort::AlphabeticalAsc);
     REQUIRE(found.size() == 1);
     REQUIRE(found[0]->name == "Atmo Git");
 
-    // & in value works
     PresetFilters f2; f2.genre = "Metal";
     auto found2 = catalog.filter(f2, PresetSort::AlphabeticalAsc);
     REQUIRE(found2.size() == 2);
