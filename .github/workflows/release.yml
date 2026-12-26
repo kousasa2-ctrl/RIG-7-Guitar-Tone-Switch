@@ -17,7 +17,7 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1
 
       - name: Install CMake
-        uses: lukka/run-cmake@v5
+        uses: lukka/run-cmake@v4
         with:
           cmakeVersion: '3.28'
 
