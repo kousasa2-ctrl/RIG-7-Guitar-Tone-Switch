@@ -30,7 +30,7 @@ jobs:
       - name: Run tests (Guitar Rig 7-dependent cases SKIP() without RIG_TEST_DATA_DIR)
         shell: cmd
         run: |
-          desktop/build\Release/rig_pk_tests.exe
+          desktop\build\Release\rig_pk_tests.exe
 
       - name: Package rig_pk_win64.zip
         id: zip
