@@ -141,10 +141,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG=${GITHUB_REF#refs/tags/}
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
-            --title "Release $TAG" \
-            --notes "RIG PK $TAG — VST3 Host & Android Remote Controller for Guitar Rig 7" \
-            dist/rig_pk_win64.zip \
-            dist/rig_pk.exe \
-            dist/rig_pk_tests.exe \
-            dist/rig-phone.apk
+          ASSETS="dist/rig_pk_win64.zip dist/rig_pk.exe dist/rig_pk_tests.exe dist/rig-phone.apk"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" $ASSETS --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "Release $TAG" \
+              --notes "RIG PK $TAG - VST3 Host & Android Remote Controller for Guitar Rig 7" \
+              $ASSETS
+          fi
