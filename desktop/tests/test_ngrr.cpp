@@ -4,9 +4,11 @@
 
 #include <filesystem>
 
+#include "test_paths.h"
+
 TEST_CASE("NgrrLoader scans presets without a limit") {
-    const std::string dir = R"(E:\rig\legacy_python\plugins\presets7\Guitar Rig 7\Rack Presets)";
-    if (!std::filesystem::exists(dir)) return;
+    const std::string dir = rig_test_paths::ngrrPresetsDir();
+    if (!std::filesystem::exists(dir)) SKIP("ngrr preset data not available (set RIG_TEST_DATA_DIR or place data)");
     auto all = NgrrLoader::scan(dir);
     REQUIRE(all.size() > 100);
     for (const auto& p : all) REQUIRE(std::filesystem::path(p).extension() == ".ngrr");

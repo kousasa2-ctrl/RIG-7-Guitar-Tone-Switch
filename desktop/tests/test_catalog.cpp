@@ -6,8 +6,10 @@
 #include <filesystem>
 #include <fstream>
 
+#include "test_paths.h"
+
 TEST_CASE("CSV parser handles semicolons and quotes") {
-    auto rows = PresetCsv::parse(R"(E:\rig\rig pk\assets\presets_db\genres.csv)");
+    auto rows = PresetCsv::parse((std::filesystem::path(rig_test_paths::csvDataDir()) / "genres.csv").string());
     REQUIRE(rows.size() > 2);
     REQUIRE(rows.front().front() == "Alternative");
     bool metal = false;
@@ -16,10 +18,10 @@ TEST_CASE("CSV parser handles semicolons and quotes") {
 }
 
 TEST_CASE("PresetCatalog filters by multiple tags and matches ngrr files") {
-    const std::string presetsDir = R"(E:\rig\legacy_python\plugins\presets7\Guitar Rig 7\Rack Presets)";
-    if (!std::filesystem::exists(presetsDir)) return;
+    const std::string presetsDir = rig_test_paths::ngrrPresetsDir();
+    if (!std::filesystem::exists(presetsDir)) SKIP("ngrr preset data not available (set RIG_TEST_DATA_DIR or place data)");
     PresetCatalog catalog;
-    REQUIRE(catalog.load(R"(E:\rig\rig pk\assets\presets_db)", NgrrLoader::scan(presetsDir)));
+    REQUIRE(catalog.load(rig_test_paths::csvDataDir(), NgrrLoader::scan(presetsDir)));
     REQUIRE(catalog.entries().size() > 1000);
 
     PresetFilters f;
@@ -42,10 +44,10 @@ TEST_CASE("PresetCatalog filters by multiple tags and matches ngrr files") {
 }
 
 TEST_CASE("PresetCatalog matches real CSV names to ngrr stems (including subfolders) for key categories") {
-    const std::string presetsDir = R"(E:\rig\legacy_python\plugins\presets7\Guitar Rig 7\Rack Presets)";
-    if (!std::filesystem::exists(presetsDir)) return;
+    const std::string presetsDir = rig_test_paths::ngrrPresetsDir();
+    if (!std::filesystem::exists(presetsDir)) SKIP("ngrr preset data not available (set RIG_TEST_DATA_DIR or place data)");
     PresetCatalog catalog;
-    REQUIRE(catalog.load(R"(E:\rig\rig pk\assets\presets_db)", NgrrLoader::scan(presetsDir)));
+    REQUIRE(catalog.load(rig_test_paths::csvDataDir(), NgrrLoader::scan(presetsDir)));
     REQUIRE(catalog.entries().size() > 1000);
 
     PresetFilters f;
@@ -76,7 +78,7 @@ TEST_CASE("Sorting puts empty amp/author tags last") {
     const std::vector<std::string> paths = {
         "C:/presets/Zeta.ngrr", "C:/presets/Alpha.ngrr", "C:/presets/Mid.ngrr"
     };
-    catalog.load(R"(E:\rig\rig pk\assets\presets_db)", paths);
+    catalog.load(rig_test_paths::csvDataDir(), paths);
     auto sorted = catalog.filter(PresetFilters{}, PresetSort::ByAmp);
     REQUIRE(sorted.size() == 3);
     // None of the synthetic presets exist in CSV, so all are empty and stable alphabetical.
@@ -84,10 +86,10 @@ TEST_CASE("Sorting puts empty amp/author tags last") {
 }
 
 TEST_CASE("PresetCatalog exposes non-empty tag lists for all 6 categories and filters by real tags") {
-    const std::string presetsDir = R"(E:\rig\legacy_python\plugins\presets7\Guitar Rig 7\Rack Presets)";
-    if (!std::filesystem::exists(presetsDir)) return;
+    const std::string presetsDir = rig_test_paths::ngrrPresetsDir();
+    if (!std::filesystem::exists(presetsDir)) SKIP("ngrr preset data not available (set RIG_TEST_DATA_DIR or place data)");
     PresetCatalog catalog;
-    REQUIRE(catalog.load(R"(E:\rig\rig pk\assets\presets_db)", NgrrLoader::scan(presetsDir)));
+    REQUIRE(catalog.load(rig_test_paths::csvDataDir(), NgrrLoader::scan(presetsDir)));
 
     const std::vector<std::string> canonInstruments = {"Bass","Drums","Guitar","Keys","Mixbus","Pads","Piano","Sequence/Loop","Special FX","Synth","Vocal"};
     const std::vector<std::string> canonTypes = {"Amps & Cabinets","Character","Delay","Distortion","Dynamics","EQ","Filter","Mix Chain","Modulation","Pitch","Reverb","Specialized"};

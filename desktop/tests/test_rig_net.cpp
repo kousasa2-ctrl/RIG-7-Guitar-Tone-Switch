@@ -12,6 +12,8 @@
 #include <thread>
 #include <vector>
 
+#include "test_paths.h"
+
 TEST_CASE("RigJson parses and dumps nested values") {
     RigJson v;
     REQUIRE(RigJson::parse(
@@ -224,9 +226,9 @@ TEST_CASE("RigCommandBus async queue executes on pump") {
 
 TEST_CASE("GR7NativeApi assembles -in- state from .ngrr LMX payload") {
     const std::string templatePath =
-        R"(E:\rig\rig pk\assets\preset_states\5th_Doom_7bbe98753d8d0718.vst3state)";
+        rig_test_paths::presetStatesDir() + "\\5th_Doom_7bbe98753d8d0718.vst3state";
     const std::string ngrrPath =
-        R"(E:\rig\legacy_python\plugins\presets7\Guitar Rig 7\Rack Presets\60s Crunch.ngrr)";
+        rig_test_paths::ngrrPresetPath("60s Crunch.ngrr");
     std::ifstream tIn(templatePath, std::ios::binary);
     if (!tIn || !std::ifstream(ngrrPath, std::ios::binary)) return;
     const std::string templ((std::istreambuf_iterator<char>(tIn)),

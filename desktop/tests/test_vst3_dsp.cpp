@@ -7,10 +7,12 @@
 #include <limits>
 #include <vector>
 
+#include "test_paths.h"
+
 TEST_CASE("Vst3Host processBlock produces non-zero RMS") {
     Vst3Host host;
-    const std::string path = R"(E:\rig\legacy_python\plugins\Guitar Rig 7.vst3)";
-    if (!host.load(path, 48000.0, 256)) return;
+    const std::string path = rig_test_paths::vst3PluginPath();
+    if (path.empty() || !host.load(path, 48000.0, 256)) return;
     std::vector<float> in(512), l(512), r(512);
     for (std::size_t i = 0; i < in.size(); ++i)
         in[i] = 0.25f * std::sin(2.0 * 3.141592653589793 * 440.0 * i / 48000.0);

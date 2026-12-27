@@ -8,6 +8,8 @@
 #include <iostream>
 #include <vector>
 
+#include "test_paths.h"
+
 namespace {
 struct Signal {
     std::vector<float> l, r;
@@ -56,10 +58,12 @@ double bandEnergy(const Signal& s, std::size_t from, std::size_t to) {
     }
     return lo / (hi + 1e-12);
 }
+
 }  // namespace
 
 TEST_CASE("NgrrLoader extracts valid NI state stream") {
-    const std::string p = R"(E:\rig\legacy_python\plugins\presets7\Guitar Rig 7\Rack Presets\12 Bit Blues.ngrr)";
+    const std::string p = rig_test_paths::ngrrPresetPath("12 Bit Blues.ngrr");
+    if (p.empty()) SKIP("ngrr preset data not available (set RIG_TEST_DATA_DIR or place data)");
     std::vector<char> blob;
     REQUIRE(NgrrLoader::extractState(p, blob));
     REQUIRE(blob.size() > 1000);
@@ -67,7 +71,8 @@ TEST_CASE("NgrrLoader extracts valid NI state stream") {
 }
 
 TEST_CASE("NgrrLoader extracts audible parameters from preset XML") {
-    const std::string p = R"(E:\rig\legacy_python\plugins\presets7\Guitar Rig 7\Rack Presets\12 Bit Blues.ngrr)";
+    const std::string p = rig_test_paths::ngrrPresetPath("12 Bit Blues.ngrr");
+    if (p.empty()) SKIP("ngrr preset data not available (set RIG_TEST_DATA_DIR or place data)");
     const auto params = NgrrLoader::extractParameters(p);
     const auto find = [&](const std::string& id) {
         for (const auto& param : params) if (param.id == id) return param.value;
@@ -80,11 +85,9 @@ TEST_CASE("NgrrLoader extracts audible parameters from preset XML") {
 
 TEST_CASE("Different ngrr presets change rendered audio (strict)") {
     Vst3Host host;
-    if (!host.load(R"(E:\rig\legacy_python\plugins\Guitar Rig 7.vst3)", 44100.0, 256)) {
-        if (!host.load(R"(C:\Program Files\Common Files\VST3\Native Instruments\Guitar Rig 7.vst3)",
-                       44100.0, 256)) return;
-    }
-    const std::string dir = R"(E:\rig\legacy_python\plugins\presets7\Guitar Rig 7\Rack Presets)";
+    const std::string vst3Path = rig_test_paths::vst3PluginPath();
+    if (vst3Path.empty() || !host.load(vst3Path, 44100.0, 256)) return;
+    const std::string dir = rig_test_paths::ngrrPresetsDir();
     std::string a, b;
     for (const auto& p : NgrrLoader::scan(dir)) {
         const auto n = std::filesystem::path(p).stem().string();
