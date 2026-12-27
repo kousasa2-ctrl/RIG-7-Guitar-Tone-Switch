@@ -97,7 +97,8 @@ jobs:
         id: apk
         run: |
           APK=$(find mobile/app/build/outputs/apk/release -name "*.apk" | head -1)
-          echo "apk-path=$APK" >> $GITHUB_OUTPUT
+          cp "$APK" rig-phone.apk
+          echo "apk-path=rig-phone.apk" >> $GITHUB_OUTPUT
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
