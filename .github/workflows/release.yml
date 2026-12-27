@@ -144,6 +144,7 @@ jobs:
           TAG=${GITHUB_REF#refs/tags/}
           ASSETS="dist/rig_pk_win64.zip dist/rig_pk.exe dist/rig_pk_tests.exe dist/rig-phone.apk"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            for a in $ASSETS; do gh release delete-asset "$TAG" "$(basename "$a")" --repo "$GITHUB_REPOSITORY" 2>/dev/null || true; done
             gh release upload "$TAG" $ASSETS --repo "$GITHUB_REPOSITORY"
           else
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
