@@ -79,11 +79,11 @@ jobs:
           echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}" >> $GITHUB_ENV
           ${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager --version || true
 
-      - name: Install Gradle 8.5 (no wrapper committed in mobile/)
+      - name: Install Gradle 8.9 (no wrapper committed in mobile/)
         run: |
-          wget -q https://services.gradle.org/distributions/gradle-8.5-bin.zip
-          unzip -q gradle-8.5-bin.zip -d $HOME/gradle
-          echo "$HOME/gradle/gradle-8.5/bin" >> $GITHUB_PATH
+          wget -q https://services.gradle.org/distributions/gradle-8.9-bin.zip
+          unzip -q gradle-8.9-bin.zip -d $HOME/gradle
+          echo "$HOME/gradle/gradle-8.9/bin" >> $GITHUB_PATH
 
       - name: Accept Android SDK licenses
         run: |

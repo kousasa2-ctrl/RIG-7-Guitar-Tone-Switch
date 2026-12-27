@@ -34,9 +34,8 @@ else()
     FetchContent_Declare(
         vst3sdk
         GIT_REPOSITORY https://github.com/steinbergmedia/vst3sdk.git
-        GIT_TAG        c2e94a4e6f0e8d9a1b2c3d4e5f6a7b8c9d0e1f2a  # pin to a stable commit
+        GIT_TAG        v3.8.1_build_84  # real tag from steinbergmedia/vst3sdk
     )
-    set(FETCHCONTENT_SOURCE_DIR_VST3SDK "${VST3SDK_DIR}" CACHE PATH "" FORCE)
     FetchContent_Populate(vst3sdk)
     set(VST3SDK_ROOT ${vst3sdk_SOURCE_DIR})
     add_subdirectory(${vst3sdk_SOURCE_DIR} EXCLUDE_FROM_ALL)
@@ -61,7 +60,7 @@ set(VST3_EXTRA
 )
 if(MSVC)
     set_source_files_properties(
-        third_party/vst3sdk/public.sdk/source/vst/hosting/module_win32.cpp
+        ${VST3SDK_ROOT}/public.sdk/source/vst/hosting/module_win32.cpp
         PROPERTIES COMPILE_OPTIONS "/Zc:char8_t-")
 endif()
 
@@ -122,7 +121,7 @@ add_custom_command(TARGET rig_pk POST_BUILD
 
 if(MSVC)
     set_source_files_properties(
-        third_party/vst3sdk/public.sdk/source/vst/hosting/module_win32.cpp
+        ${VST3SDK_ROOT}/public.sdk/source/vst/hosting/module_win32.cpp
         PROPERTIES COMPILE_OPTIONS "/Zc:char8_t-")
 endif()
 
